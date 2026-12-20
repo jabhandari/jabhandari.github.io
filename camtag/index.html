@@ -111,7 +111,7 @@ const CFG={mag:30,reloadMs:1800,body:10,head:25,elim:50,dmgBody:25,dmgHead:50,do
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let peer,isHost=false,solo=false,hostConn=null,conns={},myId='me',roomCode='',myName='';
-let S={players:{},phase:'lobby',dur:180};
+let S={players:{},phase:'lobby',dur:180},seenPhase='lobby';
 let ammo=CFG.mag,reloading=false,lastFire=0,model=null,stream=null,running=false;
 let score=0,elims=0,endAt=0,tracks=[],nextTrack=1;
 
@@ -154,7 +154,7 @@ function hostRecv(from,m){
   if(m.t==='score'&&P[from]&&S.phase==='play'){P[from].score=m.score;P[from].elims=m.elims;broadcast(m.elim?{t:'elim',from}:null)}
 }
 function clientRecv(m){
-  if(m.t==='state'){const was=S.phase;S=m.S;render();
+  if(m.t==='state'){const was=seenPhase;S=m.S;seenPhase=S.phase;render();
     if(S.phase==='play'&&was!=='play')enterGame();
     if(S.phase==='over'&&was!=='over')enterOver();
     if(S.phase==='lobby'&&was==='over')enterLobby();
@@ -171,7 +171,7 @@ $('solo').onclick=()=>{myName=nm();solo=true;isHost=true;myId='me';S={players:{}
 function enterLobby(){running=false;stopCam();show('lobby');$('roomcode').textContent=roomCode;$('hostctl').style.display=isHost?'':'none';$('waitmsg').style.display=isHost?'none':'';render()}
 $('start').onclick=()=>{tone(1,.01,'sine',.001);send({t:'start',dur:+$('dur').value})};
 $('again').onclick=()=>{if(solo)return $('solo').onclick();if(isHost){S.phase='lobby';broadcast()}else enterLobby()};
-$('home2').onclick=()=>{try{peer&&peer.destroy()}catch(e){}peer=null;conns={};hostConn=null;isHost=false;solo=false;S={players:{},phase:'lobby'};show('home')};
+$('home2').onclick=()=>{try{peer&&peer.destroy()}catch(e){}peer=null;conns={};hostConn=null;isHost=false;solo=false;clearTimeout(endTimer);S={players:{},phase:'lobby'};seenPhase='lobby';show('home')};
 
 function ranked(){const P=S.players;return Object.keys(P).sort((a,b)=>P[b].score-P[a].score)}
 function render(){
@@ -211,7 +211,7 @@ function tick(){
   $('count').style.display=pre>0?'flex':'none';$('count').textContent=pre;
   const g=Math.min(s,S.dur);$('timer').textContent=`${g/60|0}:${String(g%60).padStart(2,'0')}`;
   $('timer').style.color=g<=10?'var(--acc)':'';
-  if(left<=0){if(solo){S.phase='over';clientRecv({t:'state',S:{...S}});enterOver()}return}
+  if(left<=0)return;
   setTimeout(tick,250);
 }
 const live=()=>running&&Date.now()<endAt&&Date.now()>endAt-S.dur*1000;
