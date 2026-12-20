@@ -27,11 +27,16 @@ button.alt{background:#1c261c;color:var(--ink)}
 .pl span{flex:1}.pl b{font-size:20px}
 .how{font-size:14px;color:var(--mute);margin-top:auto}
 .how li{margin-left:18px;margin-bottom:4px}
-#cam,#ov{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
-#ov{pointer-events:none}
+#game{background:#000;overflow:hidden}
+#cam,#ov{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:translateZ(0)}
+#cam{z-index:0}#ov{z-index:1;pointer-events:none}
+#game>*:not(#cam):not(#ov){z-index:2}
+#det{font-size:14px;color:var(--mute);margin-top:6px}
+#det.ok{color:var(--sup)}
 .bar{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(var(--panel),transparent);display:flex;gap:14px;align-items:center;font-weight:700}
 #timer{font-size:22px}#score{margin-left:auto;font-size:22px;color:var(--sup)}
 #board{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 52px);font-size:13px;background:var(--panel);padding:6px 10px;border-radius:8px;pointer-events:none}
+#board:empty{display:none}
 #board div{display:flex;gap:10px;justify-content:space-between}
 #feed{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 52px);text-align:right;font-size:14px;pointer-events:none}
 #feed div{background:var(--panel);padding:4px 8px;border-radius:6px;margin-bottom:4px}
@@ -60,6 +65,7 @@ button.alt{background:#1c261c;color:var(--ink)}
   <div class="row"><input id="joincode" placeholder="Room code" maxlength="4" autocomplete="off" style="text-transform:uppercase;margin:0"><button id="join" class="alt" style="margin:0">Join</button></div>
   <button id="solo" class="alt" style="margin-top:10px">Play solo</button>
   <p class="err" id="err"></p>
+  <div id="det">Loading detector…</div>
   <ol class="how">
     <li>Anyone the back camera sees is a target.</li>
     <li>Body tag +10, headshot +25. Four body tags (or two headshots) on one person is an elimination, worth +50.</li>
@@ -76,6 +82,7 @@ button.alt{background:#1c261c;color:var(--ink)}
     <select id="dur"><option value="60">1 minute</option><option value="180" selected>3 minutes</option><option value="300">5 minutes</option></select>
     <button id="start">Start match</button>
   </div>
+  <div id="det2" style="text-align:center;color:var(--mute);font-size:14px"></div>
   <p class="sub" id="waitmsg" style="text-align:center">Waiting for host to start…</p>
 </section>
 
@@ -114,6 +121,29 @@ let peer,isHost=false,solo=false,hostConn=null,conns={},myId='me',roomCode='',my
 let S={players:{},phase:'lobby',dur:180},seenPhase='lobby';
 let ammo=CFG.mag,reloading=false,lastFire=0,model=null,stream=null,running=false;
 let score=0,elims=0,endAt=0,tracks=[],nextTrack=1;
+
+// ---------- detector: start loading as soon as the page opens ----------
+let modelP=null,loadStart=0;
+function loadModel(){
+  if(!modelP){loadStart=Date.now();
+    modelP=(async()=>{await tf.ready();const m=await cocoSsd.load({base:'lite_mobilenet_v2'});
+      // warm up once so the first real frame isn't slow
+      try{const c=document.createElement('canvas');c.width=c.height=64;await m.detect(c)}catch(e){}
+      return m})();
+    modelP.then(m=>{model=m;detUI()}).catch(e=>{modelP=null;detUI('Detector failed to load. Check your connection and reload.')});
+  }
+  return modelP;
+}
+function detUI(fail){
+  const ready=!!model,s=Math.round((Date.now()-loadStart)/1000);
+  const txt=fail||(ready?'Detector ready':s>40?`Still loading detector (${s}s)… slow connection?`:`Loading detector… ${s}s`);
+  for(const id of['det','det2']){$(id).textContent=txt;$(id).classList.toggle('ok',ready)}
+  $('solo').disabled=$('start').disabled=!ready;
+  $('solo').textContent=ready?'Play solo':'Play solo (loading…)';
+  $('start').textContent=ready?'Start match':'Loading detector…';
+  if(!ready&&!fail)setTimeout(()=>detUI(),1000);
+}
+if(window.tf&&window.cocoSsd){loadModel();detUI()}else detUI('Detector scripts blocked. Check your connection and reload.');
 
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
 function err(m){$('err').textContent=m}
@@ -202,9 +232,10 @@ function updateTracks(boxes){
 async function enterGame(){
   show('game');ammo=CFG.mag;reloading=false;score=0;elims=0;tracks=[];updAmmo();$('score').textContent=0;
   endAt=Date.now()+(S.dur+3)*1000;
-  try{await startCam($('cam'))}catch(e){$('status').textContent='Camera blocked – open over https and allow camera';return}
-  if(!model){$('status').textContent='Loading detector…';try{model=await cocoSsd.load({base:'lite_mobilenet_v2'})}catch(e){$('status').textContent='Detector failed to load';return}}
-  running=true;loop();tick();
+  running=true;tick();
+  try{await startCam($('cam'))}catch(e){$('status').textContent='Camera blocked – allow camera in Settings › Safari';return}
+  if(!model){$('status').textContent='Loading detector…';try{await loadModel()}catch(e){$('status').textContent='Detector failed to load';return}}
+  loop();
 }
 function tick(){
   if(!running)return;const left=Math.max(0,endAt-Date.now()),s=Math.ceil(left/1000),pre=s-S.dur;
