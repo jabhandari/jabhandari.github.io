@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cam Tag</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0f0c;--ink:#e8f0e6;--acc:#ff3b30;--sup:#7cff6b;--mute:#8a9a88;--panel:rgba(10,14,11,.72)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 "Chakra Petch",system-ui,sans-serif;overflow:hidden}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px)}
+.screen.on{display:flex}
+h1{font-size:48px;line-height:1;letter-spacing:-1px}
+h1 b{color:var(--acc)}
+h2{font-size:26px;margin-bottom:12px}
+p.sub{color:var(--mute);margin:8px 0 24px}
+input,select{width:100%;font:inherit;font-size:18px;padding:14px;border-radius:12px;border:2px solid #2a352a;background:#121912;color:var(--ink);margin-bottom:12px}
+input:focus,select:focus{outline:none;border-color:var(--sup)}
+button{font:inherit;font-weight:700;font-size:18px;min-height:52px;border:0;border-radius:12px;padding:0 18px;background:var(--sup);color:#071107;margin-bottom:10px;width:100%}
+button.alt{background:#1c261c;color:var(--ink)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.err{color:var(--acc);min-height:22px;font-size:14px}
+.code{font-size:44px;font-weight:700;letter-spacing:6px;color:var(--sup);margin:4px 0 16px}
+.plist{flex:1;overflow:auto;margin-bottom:12px}
+.pl{display:flex;align-items:center;gap:12px;padding:12px;background:#121912;border-radius:12px;margin-bottom:8px}
+.pl span{flex:1}.pl b{font-size:20px}
+.how{font-size:14px;color:var(--mute);margin-top:auto}
+.how li{margin-left:18px;margin-bottom:4px}
+#cam,#ov{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#ov{pointer-events:none}
+.bar{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(var(--panel),transparent);display:flex;gap:14px;align-items:center;font-weight:700}
+#timer{font-size:22px}#score{margin-left:auto;font-size:22px;color:var(--sup)}
+#board{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 52px);font-size:13px;background:var(--panel);padding:6px 10px;border-radius:8px;pointer-events:none}
+#board div{display:flex;gap:10px;justify-content:space-between}
+#feed{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 52px);text-align:right;font-size:14px;pointer-events:none}
+#feed div{background:var(--panel);padding:4px 8px;border-radius:6px;margin-bottom:4px}
+#xh{position:fixed;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
+#xh.lock circle,#xh.lock line{stroke:var(--acc)}
+#hitmark{position:fixed;left:50%;top:calc(50% - 60px);transform:translateX(-50%);font-size:28px;font-weight:700;color:var(--acc);opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap;text-shadow:0 2px 8px #000}
+.ctl{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;gap:14px;align-items:flex-end}
+.ctl.r{right:18px}.ctl.l{left:18px}
+.rb{width:72px;height:72px;min-height:0;border-radius:50%;padding:0;margin:0;font-size:13px;background:var(--panel);color:var(--ink);border:2px solid #fff4}
+#fire{width:104px;height:104px;background:rgba(255,59,48,.85);color:#fff;border-color:#fff8;font-size:18px}
+#fire:active{transform:scale(.94)}
+#ammo{font-size:30px;font-weight:700;text-shadow:0 2px 6px #000}
+#ammo small{font-size:14px;color:var(--mute)}
+#status{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 140px);transform:translateX(-50%);font-size:13px;color:var(--mute);background:var(--panel);padding:4px 10px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:120px;font-weight:700;background:rgba(0,0,0,.5);pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="screen on" id="home">
+  <h1>CAM<b>TAG</b></h1>
+  <p class="sub">Point your camera at people around you and tag them out.</p>
+  <input id="name" placeholder="Your callsign" maxlength="12" autocomplete="off">
+  <button id="create">Create room</button>
+  <div class="row"><input id="joincode" placeholder="Room code" maxlength="4" autocomplete="off" style="text-transform:uppercase;margin:0"><button id="join" class="alt" style="margin:0">Join</button></div>
+  <button id="solo" class="alt" style="margin-top:10px">Play solo</button>
+  <p class="err" id="err"></p>
+  <ol class="how">
+    <li>Anyone the back camera sees is a target.</li>
+    <li>Body tag +10, headshot +25. Four body tags (or two headshots) on one person is an elimination, worth +50.</li>
+    <li>Most points when the timer runs out wins.</li>
+  </ol>
+</section>
+
+<section class="screen" id="lobby">
+  <h2>Lobby</h2>
+  <div style="color:var(--mute)">Room code</div>
+  <div class="code" id="roomcode">----</div>
+  <div class="plist" id="lplist"></div>
+  <div id="hostctl" style="display:none">
+    <select id="dur"><option value="60">1 minute</option><option value="180" selected>3 minutes</option><option value="300">5 minutes</option></select>
+    <button id="start">Start match</button>
+  </div>
+  <p class="sub" id="waitmsg" style="text-align:center">Waiting for host to start…</p>
+</section>
+
+<section class="screen" id="game" style="padding:0">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+  <div class="bar"><div id="timer">3:00</div><div id="score">0</div></div>
+  <div id="board"></div>
+  <div id="feed"></div>
+  <svg id="xh" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.5"><circle cx="32" cy="32" r="14"/><line x1="32" y1="2" x2="32" y2="16"/><line x1="32" y1="48" x2="32" y2="62"/><line x1="2" y1="32" x2="16" y2="32"/><line x1="48" y1="32" x2="62" y2="32"/><circle cx="32" cy="32" r="1.5" fill="#fff"/></svg>
+  <div id="hitmark"></div>
+  <div id="status">Loading detector…</div>
+  <div class="ctl l"><div id="ammo">30<small> / 30</small></div></div>
+  <div class="ctl r"><button class="rb" id="reload">RELOAD</button><button class="rb" id="fire">FIRE</button></div>
+  <div id="count"></div>
+</section>
+
+<section class="screen" id="over">
+  <h1 id="winner">GG</h1>
+  <p class="sub">Final scores</p>
+  <div class="plist" id="oplist"></div>
+  <button id="again">Play again</button>
+  <button id="home2" class="alt">Home</button>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CFG={mag:30,reloadMs:1800,body:10,head:25,elim:50,dmgBody:25,dmgHead:50,downS:5,fireMs:180};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let peer,isHost=false,solo=false,hostConn=null,conns={},myId='me',roomCode='',myName='';
+let S={players:{},phase:'lobby',dur:180};
+let ammo=CFG.mag,reloading=false,lastFire=0,model=null,stream=null,running=false;
+let score=0,elims=0,endAt=0,tracks=[],nextTrack=1;
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+function err(m){$('err').textContent=m}
+
+// ---------- audio / haptics ----------
+let ac;function tone(f,d,type='square',v=.15,slide=0){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(slide,ac.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+// ---------- networking ----------
+function code4(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ';return Array.from({length:4},()=>a[Math.random()*a.length|0]).join('')}
+const pid=c=>'camtag-'+c.toLowerCase();
+function addPlayer(id,name){S.players[id]={name:String(name||'Player').slice(0,12),score:0,elims:0}}
+
+function makeHost(tries=0){
+  roomCode=code4();peer=new Peer(pid(roomCode));
+  peer.on('open',id=>{myId=id;isHost=true;S={players:{},phase:'lobby',dur:180};addPlayer(id,myName);enterLobby()});
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5){peer.destroy();makeHost(tries+1)}else err('Network error: '+e.type)});
+  peer.on('connection',c=>{conns[c.peer]=c;c.on('data',m=>hostRecv(c.peer,m));c.on('close',()=>{delete conns[c.peer];delete S.players[c.peer];broadcast()})});
+}
+function makeClient(code){
+  roomCode=code.toUpperCase();peer=new Peer();
+  peer.on('open',id=>{myId=id;hostConn=peer.connect(pid(roomCode),{reliable:true});
+    hostConn.on('open',()=>{hostConn.send({t:'hello',name:myName});enterLobby()});
+    hostConn.on('data',clientRecv);
+    hostConn.on('close',()=>{running=false;stopCam();err('Disconnected from host');show('home')});
+  });
+  peer.on('error',e=>err(e.type==='peer-unavailable'?'Room not found':'Network error: '+e.type));
+}
+function send(m){if(isHost||solo)hostRecv(myId,m);else hostConn&&hostConn.open&&hostConn.send(m)}
+function broadcast(ev){const m={t:'state',S};Object.values(conns).forEach(c=>c.open&&c.send(m));clientRecv(m);if(ev){Object.values(conns).forEach(c=>c.open&&c.send(ev));clientRecv(ev)}}
+
+let endTimer;
+function hostRecv(from,m){
+  const P=S.players;
+  if(m.t==='hello'){addPlayer(from,m.name);broadcast();return}
+  if(m.t==='start'&&from===myId){for(const p of Object.values(P)){p.score=0;p.elims=0}S.phase='play';S.dur=m.dur;broadcast();
+    clearTimeout(endTimer);endTimer=setTimeout(()=>{S.phase='over';broadcast()},(m.dur+3)*1000);return}
+  if(m.t==='score'&&P[from]&&S.phase==='play'){P[from].score=m.score;P[from].elims=m.elims;broadcast(m.elim?{t:'elim',from}:null)}
+}
+function clientRecv(m){
+  if(m.t==='state'){const was=S.phase;S=m.S;render();
+    if(S.phase==='play'&&was!=='play')enterGame();
+    if(S.phase==='over'&&was!=='over')enterOver();
+    if(S.phase==='lobby'&&was==='over')enterLobby();
+  }
+  if(m.t==='elim'&&m.from!==myId&&S.players[m.from])feed(`<b>${esc(S.players[m.from].name)}</b> got an elimination`);
+}
+
+// ---------- screens ----------
+const nm=()=>$('name').value.trim()||'Player';
+$('create').onclick=()=>{myName=nm();err('');solo=false;makeHost()};
+$('join').onclick=()=>{const c=$('joincode').value.trim();if(c.length!==4)return err('Enter the 4-letter room code');myName=nm();err('');solo=false;makeClient(c)};
+$('solo').onclick=()=>{myName=nm();solo=true;isHost=true;myId='me';S={players:{},phase:'lobby',dur:60};addPlayer(myId,myName);hostRecv(myId,{t:'start',dur:60})};
+
+function enterLobby(){running=false;stopCam();show('lobby');$('roomcode').textContent=roomCode;$('hostctl').style.display=isHost?'':'none';$('waitmsg').style.display=isHost?'none':'';render()}
+$('start').onclick=()=>{tone(1,.01,'sine',.001);send({t:'start',dur:+$('dur').value})};
+$('again').onclick=()=>{if(solo)return $('solo').onclick();if(isHost){S.phase='lobby';broadcast()}else enterLobby()};
+$('home2').onclick=()=>{try{peer&&peer.destroy()}catch(e){}peer=null;conns={};hostConn=null;isHost=false;solo=false;S={players:{},phase:'lobby'};show('home')};
+
+function ranked(){const P=S.players;return Object.keys(P).sort((a,b)=>P[b].score-P[a].score)}
+function render(){
+  const P=S.players,ids=ranked();
+  $('lplist').innerHTML=ids.map(id=>`<div class="pl"><span>${esc(P[id].name)}${id===myId?' (you)':''}</span></div>`).join('');
+  $('board').innerHTML=solo?'':ids.map(id=>`<div><span>${esc(P[id].name)}</span><b>${P[id].score}</b></div>`).join('');
+  $('oplist').innerHTML=ids.map((id,i)=>`<div class="pl"><b style="color:var(--mute)">${i+1}</b><span>${esc(P[id].name)}${id===myId?' (you)':''}</span><small style="color:var(--mute)">${P[id].elims} elims</small><b>${P[id].score}</b></div>`).join('');
+}
+function feed(txt){const d=document.createElement('div');d.innerHTML=txt;$('feed').prepend(d);setTimeout(()=>d.remove(),4000);while($('feed').children.length>4)$('feed').lastChild.remove()}
+function enterOver(){running=false;stopCam();const ids=ranked(),w=S.players[ids[0]];
+  $('winner').innerHTML=solo?`<b>${score}</b> pts`:w?`<b>${esc(w.name)}</b> wins`:'GG';show('over')}
+
+// ---------- camera ----------
+async function startCam(v){stopCam();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});v.srcObject=stream;await v.play()}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function toScreen(bb){const v=$('cam'),vw=v.videoWidth,vh=v.videoHeight,sc=Math.max(innerWidth/vw,innerHeight/vh),ox=(innerWidth-vw*sc)/2,oy=(innerHeight-vh*sc)/2;return{x:bb[0]*sc+ox,y:bb[1]*sc+oy,w:bb[2]*sc,h:bb[3]*sc}}
+
+// ---------- tracking: keep the same person as the same target between frames ----------
+function iou(a,b){const x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y),x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h);const i=Math.max(0,x2-x1)*Math.max(0,y2-y1);return i/(a.w*a.h+b.w*b.h-i||1)}
+function updateTracks(boxes){
+  const now=performance.now(),used=new Set();
+  for(const b of boxes){let best=null,bi=.25;for(const t of tracks){if(used.has(t))continue;const v=iou(t.b,b);if(v>bi){bi=v;best=t}}
+    if(best){best.b=b;best.seen=now;used.add(best)}else{const t={id:nextTrack++,b,hp:100,seen:now,downUntil:0};tracks.push(t);used.add(t)}}
+  tracks=tracks.filter(t=>now-t.seen<1200);
+}
+
+// ---------- gameplay ----------
+async function enterGame(){
+  show('game');ammo=CFG.mag;reloading=false;score=0;elims=0;tracks=[];updAmmo();$('score').textContent=0;
+  endAt=Date.now()+(S.dur+3)*1000;
+  try{await startCam($('cam'))}catch(e){$('status').textContent='Camera blocked – open over https and allow camera';return}
+  if(!model){$('status').textContent='Loading detector…';try{model=await cocoSsd.load({base:'lite_mobilenet_v2'})}catch(e){$('status').textContent='Detector failed to load';return}}
+  running=true;loop();tick();
+}
+function tick(){
+  if(!running)return;const left=Math.max(0,endAt-Date.now()),s=Math.ceil(left/1000),pre=s-S.dur;
+  $('count').style.display=pre>0?'flex':'none';$('count').textContent=pre;
+  const g=Math.min(s,S.dur);$('timer').textContent=`${g/60|0}:${String(g%60).padStart(2,'0')}`;
+  $('timer').style.color=g<=10?'var(--acc)':'';
+  if(left<=0){if(solo){S.phase='over';clientRecv({t:'state',S:{...S}});enterOver()}return}
+  setTimeout(tick,250);
+}
+const live=()=>running&&Date.now()<endAt&&Date.now()>endAt-S.dur*1000;
+async function loop(){
+  if(!running)return;const v=$('cam');
+  if(v.readyState>=2){try{const d=await model.detect(v,8,.45);updateTracks(d.filter(x=>x.class==='person').map(x=>toScreen(x.bbox)))}catch(e){}}
+  draw();setTimeout(loop,110);
+}
+function aim(){const cx=innerWidth/2,cy=innerHeight/2,now=performance.now();let hit=null;
+  for(const t of tracks){const b=t.b;if(now<t.downUntil)continue;if(cx>b.x&&cx<b.x+b.w&&cy>b.y&&cy<b.y+b.h&&(!hit||b.w*b.h<hit.t.b.w*hit.t.b.h))hit={t,head:cy<b.y+b.h*.18}}
+  return hit}
+function draw(){
+  const cv=$('ov'),g=cv.getContext('2d'),now=performance.now();cv.width=innerWidth;cv.height=innerHeight;
+  const a=aim();$('xh').classList.toggle('lock',!!a);
+  for(const t of tracks){const b=t.b,down=now<t.downUntil,on=a&&a.t===t,L=Math.min(b.w,b.h)*.18;
+    g.strokeStyle=down?'rgba(255,255,255,.2)':on?'#ff3b30':'rgba(255,255,255,.55)';g.lineWidth=on?3:2;g.beginPath();
+    [[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]].forEach(([x,y,sx,sy])=>{g.moveTo(x+sx*L,y);g.lineTo(x,y);g.lineTo(x,y+sy*L)});g.stroke();
+    if(down){g.font='700 16px "Chakra Petch",sans-serif';g.fillStyle='rgba(255,59,48,.9)';g.fillText('DOWN',b.x+6,b.y+20)}
+    else{g.fillStyle='rgba(0,0,0,.6)';g.fillRect(b.x,b.y-6,b.w,5);g.fillStyle=t.hp>50?'#7cff6b':t.hp>25?'#ffcc00':'#ff3b30';g.fillRect(b.x,b.y-6,b.w*t.hp/100,5)}
+  }
+  $('status').textContent=!tracks.length?'No one in view':a?(a.head?'Head':'Target locked'):'Aim at someone';
+}
+function mark(txt,ms=250){const h=$('hitmark');h.textContent=txt;h.style.opacity=1;clearTimeout(mark.t);mark.t=setTimeout(()=>h.style.opacity=0,ms)}
+function updAmmo(){$('ammo').innerHTML=(reloading?'…':ammo)+`<small> / ${CFG.mag}</small>`}
+function fire(){
+  if(!live()||reloading)return;const now=performance.now();if(now-lastFire<CFG.fireMs)return;lastFire=now;
+  if(ammo<=0){tone(220,.05,'square',.1);return reload()}
+  ammo--;updAmmo();tone(520,.09,'sawtooth',.18,120);buzz(25);
+  const a=aim();
+  if(a){const t=a.t;t.hp=Math.max(0,t.hp-(a.head?CFG.dmgHead:CFG.dmgBody));let pts=a.head?CFG.head:CFG.body,elim=false;
+    if(t.hp===0){elim=true;pts+=CFG.elim;elims++;t.downUntil=now+CFG.downS*1000;setTimeout(()=>t.hp=100,CFG.downS*1000);mark('ELIMINATED +'+pts,900);tone(1320,.15,'triangle',.22);buzz([60,40,60])}
+    else{mark((a.head?'HEADSHOT +':'+')+pts);tone(1000,.06,'triangle',.18)}
+    score+=pts;$('score').textContent=score;send({t:'score',score,elims,elim});
+  }
+  if(ammo===0)reload();
+}
+function reload(){if(reloading||ammo===CFG.mag)return;reloading=true;updAmmo();tone(300,.15,'triangle',.12,600);setTimeout(()=>{ammo=CFG.mag;reloading=false;updAmmo();tone(700,.06,'square',.12)},CFG.reloadMs)}
+let auto;
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire();clearInterval(auto);auto=setInterval(fire,CFG.fireMs)});
+['pointerup','pointercancel','pointerleave'].forEach(x=>$('fire').addEventListener(x,()=>clearInterval(auto)));
+$('reload').addEventListener('pointerdown',e=>{e.preventDefault();reload()});
+}
+</script>
+</body>
+</html>
