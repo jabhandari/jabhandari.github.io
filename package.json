@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-  "dev": "next dev",
-  "build": "next build",
-  "start": "next start",
-  "lint": "eslint",
-"deploy": "next build && echo.> out/.nojekyll && gh-pages -d out --dotfiles"
-},
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "deploy": "next build && echo.> out/.nojekyll && gh-pages -d out --dotfiles"
+  },
   "dependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.2",
     "next": "16.1.6",
     "react": "19.2.3",
     "react-dom": "19.2.3"
